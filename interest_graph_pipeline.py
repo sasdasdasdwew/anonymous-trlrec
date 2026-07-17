@@ -9,7 +9,6 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 
 from utils import clean_text
 
-
 def load_interest_triples(
     dataset,
     max_his_num=30,
@@ -45,7 +44,6 @@ def load_interest_triples(
     if not rows:
         raise ValueError(f'No valid interests were parsed from {output_path}')
     return pd.DataFrame(rows, columns=['uid', 'interest_text'])
-
 
 def encode_interest_texts(cluster_type, intents_list):
     if cluster_type == 'fasttext':
@@ -116,7 +114,6 @@ def encode_interest_texts(cluster_type, intents_list):
 
     raise ValueError(f'Unsupported cluster_type: {cluster_type}')
 
-
 def cluster_interest_embeddings(
     embeddings,
     classify_method='kmeans',
@@ -140,7 +137,6 @@ def cluster_interest_embeddings(
         return clusterer.fit_predict(embeddings)
 
     raise ValueError(f'Unsupported classify_method: {classify_method}')
-
 
 def build_interest_graph_from_embeddings(
     intent_triples_df,

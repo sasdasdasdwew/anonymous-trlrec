@@ -15,10 +15,8 @@ import re
 from nltk.corpus import stopwords
 from nltk.stem import WordNetLemmatizer
 
-
 _STOPWORDS_CACHE = None
 _LEMMATIZER_CACHE = None
-
 
 class MyLoader(object):
     def __init__(self, config, verbose=True):
@@ -185,7 +183,6 @@ class MyLoader(object):
         entityset = set(kg['head'].to_list()) | set(kg['tail'].to_list())
         return
 
-
 class TrainDataset(torch.utils.data.Dataset):
     def __init__(self, df, rated_dict, user_num, item_num):
         self.pos = df
@@ -212,14 +209,7 @@ class TrainDataset(torch.utils.data.Dataset):
         neg = self.generate_cf_neg(user)
         return user, pos, neg
 
-
 def init_seed(seed, reproducibility=True):
-    r"""init random seed for random functions in numpy, torch, cuda and cudnn
-
-    Args:
-        seed (int): random seed
-        reproducibility (bool): Whether to require reproducibility
-    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -231,7 +221,6 @@ def init_seed(seed, reproducibility=True):
     else:
         torch.backends.cudnn.benchmark = True
         torch.backends.cudnn.deterministic = False
-
 
 def sample_pos_triples_for_h(kg_dict, head, n_sample_pos_triples):
     pos_triples = kg_dict[head]
@@ -249,7 +238,6 @@ def sample_pos_triples_for_h(kg_dict, head, n_sample_pos_triples):
             sample_pos_tails.append(tail)
     return sample_relations, sample_pos_tails
 
-
 def sample_neg_triples_for_h(kg_dict, head, relation, n_sample_neg_triples, highest_neg_idx, lowest_neg_idx):
     pos_triples = kg_dict[head]
     sample_neg_tails = []
@@ -260,7 +248,6 @@ def sample_neg_triples_for_h(kg_dict, head, relation, n_sample_neg_triples, high
         if (relation, tail) not in pos_triples and tail not in sample_neg_tails:
             sample_neg_tails.append(tail)
     return sample_neg_tails
-
 
 def generate_kg_batch(kg_dict, batch_size, highest_neg_idx, lowest_neg_idx):
     exist_heads = kg_dict.keys()
@@ -283,7 +270,6 @@ def generate_kg_batch(kg_dict, batch_size, highest_neg_idx, lowest_neg_idx):
     batch_pos_tail = torch.LongTensor(batch_pos_tail)
     batch_neg_tail = torch.LongTensor(batch_neg_tail)
     return batch_head, batch_relation, batch_pos_tail, batch_neg_tail
-
 
 def clean_text(text):
     text = text.lower()

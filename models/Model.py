@@ -12,15 +12,15 @@ from tqdm import tqdm
 from torch_geometric.nn import LGConv
 
 from torch_geometric.utils import dropout_edge, add_self_loops
-# 新添加
+
 from .loss_func import _L2_loss_mean, BPRLoss, InfoNCELoss, sce_loss
-# 
-from .legacy_diffusion_adapter import (
-    LegacyDiffusionRLAdapter,
-    build_denoise_pasted_style,
+
+from .diffusion_adapter import (
+    DiffusionRLAdapter,
+    build_denoise_model,
     build_gaussian,
 )
-# 新添加
+
 from .rl_agent import (
     RLStateEncoder,
     RLPolicy,
@@ -28,13 +28,12 @@ from .rl_agent import (
     bin_index_to_timestep,
     bin_index_to_noise_scale,
 )
-# 
 
 from Params import args
 device = torch.device(f'cuda:{args.gpu_id}' if torch.cuda.is_available() else 'cpu')
-class SEDIRec(torch.nn.Module):
+class TRLRec(torch.nn.Module):
     def __init__(self, config, edge_index):
-        super(SEDIRec, self).__init__()
+        super(TRLRec, self).__init__()
         self.config = config
         self.users = config['users']
         self.items = config['items']
@@ -107,7 +106,6 @@ class SEDIRec(torch.nn.Module):
         self.edge_index = edge_index
         self.bpr = BPRLoss()
 
-        # Always use legacy diffusion RL adapter (no non-legacy diffusion path).
         self.d_emb_size = config.get('d_emb_size', self.emb_dim)
         gauss_cfg = {
             'noise_scale': self.noise_scale,
@@ -118,22 +116,22 @@ class SEDIRec(torch.nn.Module):
         }
         denoise_dropout = config.get('denoise_dropout', 0.5)
         self.diffusion_process = build_gaussian(gauss_cfg).to(device)
-        interests_denoise = build_denoise_pasted_style(
+        interests_denoise = build_denoise_model(
             self.emb_dim, self.d_emb_size, args.norm, denoise_dropout
         ).to(device)
-        ckg_denoise = build_denoise_pasted_style(
+        ckg_denoise = build_denoise_model(
             self.emb_dim, self.d_emb_size, args.norm, denoise_dropout
         ).to(device)
-        self.cikg_denoise = build_denoise_pasted_style(
+        self.cikg_denoise = build_denoise_model(
             self.emb_dim, self.d_emb_size, args.norm, denoise_dropout
         ).to(device)
-        self.interests_diffusion = LegacyDiffusionRLAdapter(
+        self.interests_diffusion = DiffusionRLAdapter(
             interests_denoise, self.emb_dim, self.diffusion_process
         ).to(device)
-        self.ckg_diffusion = LegacyDiffusionRLAdapter(
+        self.ckg_diffusion = DiffusionRLAdapter(
             ckg_denoise, self.emb_dim, self.diffusion_process
         ).to(device)
-        # 新添加
+
         rl_state_dim = config.get('rl_state_dim', 256)
         self.active_quantile = config.get('active_quantile', 0.7)
         self.rl_struct_dim = config.get('rl_struct_dim', 3)
@@ -157,16 +155,14 @@ class SEDIRec(torch.nn.Module):
             self.ppo_memory_i = None
             self.ppo_memory_k = None
 
-        # Keep hard_neg_weight as a fallback for older configs.
         self.diffusion_hard_neg_weight = config.get(
             'diffusion_hard_neg_weight',
             config.get('hard_neg_weight', 1.0),
         )
 
-        # RL state buffers computed once in `set_graph_stats()`.
-        self.user_struct_feat = None  # (num_users, rl_struct_dim) on device
+        self.user_struct_feat = None
         self.active_user_ids = None
-# 
+
     def setup_loss_fn(self, loss_fn, alpha_l=2):
         if loss_fn == "mse":
             criterion = nn.MSELoss()
@@ -177,7 +173,7 @@ class SEDIRec(torch.nn.Module):
         return criterion
 
     def set_graph_stats(self, edge_index_cf, num_users, edge_index_interest=None):
-        # 新添加
+
         num_nodes = self.users + self.entities
         degree = torch.zeros(num_nodes, dtype=torch.long)
         src = edge_index_cf[0]
@@ -189,24 +185,18 @@ class SEDIRec(torch.nn.Module):
 
         max_deg = user_degree.max().clamp(min=1.0)
 
-        # Per-user structural features (rl_struct_dim), for RL state
         degree_centrality = (user_degree / max_deg).clamp(0.0, 1.0)
         active_flag = torch.zeros(num_users, dtype=torch.float32)
         if self.active_user_ids is not None and self.active_user_ids.numel() > 0:
             active_flag[self.active_user_ids.cpu()] = 1.0
 
-        # 当前版本 RL state 只需要 degree/active_flag/log_deg_norm
         log_deg_norm = (torch.log1p(user_degree) / torch.log1p(max_deg)).clamp(0.0, 1.0)
 
-        # RL state 只保留三个“用户活跃度/连接强度”标量：
-        # degree_centrality + active_flag + log_deg_norm
         self.user_struct_feat = torch.stack(
             [degree_centrality, active_flag, log_deg_norm],
             dim=-1,
         ).to(device)
 
-        # 当前 RL state 不再使用这些统计量（保留 active_user_ids 供 active_flag 使用）
-# 
     def compute(self, x=None, edge_index=None, perturbed=False, mess_drop=False, layer_num=None):
         if x == None:
             emb = self.user_entity_emb.weight
@@ -232,8 +222,8 @@ class SEDIRec(torch.nn.Module):
             all_layer.append(emb)
         all_layer = torch.stack(all_layer, dim=1)
         all_layer = torch.mean(all_layer, dim=1)
-        return all_layer                                 
-        
+        return all_layer
+
     def forward(self, user_idx, pos_item, neg_item, graph_ig, graph_kg, graph_cf):
         if self.edge_drop > 0.0:
             use_edge, _ = dropout_edge(edge_index=self.edge_index, force_undirected=True, p=self.edge_drop, training=self.training)
@@ -241,9 +231,8 @@ class SEDIRec(torch.nn.Module):
         else:
             all_layer = self.compute(mess_drop=True)
 
-        # batch 节点（用于非 RL 对齐/调试）
         self.current_batch_nodes = torch.cat([user_idx, pos_item, neg_item]).unique()
-        # RL：当前 batch 中出现的所有用户都参与（结构特征里的 active_flag / 度等区分活跃度）
+
         self.current_rl_nodes = user_idx.unique()
 
         loss_cross_domain_contrastive = self.cross_domain_contrastive_loss(
@@ -274,7 +263,7 @@ class SEDIRec(torch.nn.Module):
 
         return loss
 
-    def _legacy_cross_domain_contrastive_loss(self, edge_index_interest, edge_index_kg, edge_index_cf, edge_index):
+    def _base_cross_domain_contrastive_loss(self, edge_index_interest, edge_index_kg, edge_index_cf, edge_index):
         all_layer_1 = self.compute(edge_index=edge_index_cf, perturbed=False, mess_drop=False)
         if self.use_user_interest_branch:
             all_layer_2 = self.compute(edge_index=edge_index_interest, perturbed=False, mess_drop=False)
@@ -310,7 +299,7 @@ class SEDIRec(torch.nn.Module):
             self.ckg_diffusion.denoise, all_layer_1, all_layer_3
         )
         diff_loss = diff_loss_i.mean() + diff_loss_c.mean()
-        # 新添加
+
         if self.use_rl_hard_neg and self.diffusion_rl_active:
             rl_nodes = self.current_rl_nodes
             if rl_nodes.numel() > 0:
@@ -444,7 +433,6 @@ class SEDIRec(torch.nn.Module):
         user_gcl_loss = InfoNCELoss(all_layer_4, all_layer_2, self.gcl_temp)
         item_gcl_loss = InfoNCELoss(all_layer_4, all_layer_3, self.gcl_temp)
 
-#   return diff_loss+self.gcl_weight*gcl_loss
         return (
             diff_loss
             + self.user_gcl_weight * user_gcl_loss
@@ -838,7 +826,7 @@ class SEDIRec(torch.nn.Module):
         row_weight = row_weight.to(device=per_node_loss.device, dtype=per_node_loss.dtype)
         row_weight = row_weight / row_weight.mean().clamp(min=1e-8)
         return (per_node_loss * row_weight).mean()
-# 
+
     def encoding_mask_noise(self, x, mask_rate=0.3):
         num_nodes = x.shape[0]
         perm = torch.randperm(num_nodes, device=x.device)

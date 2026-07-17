@@ -2,10 +2,8 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 def sanitize_tensor(x):
     return torch.nan_to_num(x, nan=0.0, posinf=1e4, neginf=-1e4)
-
 
 def normalize_advantages(advantages, eps=1e-8):
     advantages = sanitize_tensor(advantages)
@@ -19,13 +17,11 @@ def normalize_advantages(advantages, eps=1e-8):
 
     return sanitize_tensor((advantages - adv_mean) / (adv_std + eps))
 
-
 def build_interest_state(interest_embeddings):
     interest_embeddings = sanitize_tensor(interest_embeddings)
     pooled_embedding = interest_embeddings.mean(dim=0)
     pooled_embedding = F.normalize(pooled_embedding.unsqueeze(0), dim=-1, eps=1e-8).squeeze(0)
     return sanitize_tensor(pooled_embedding)
-
 
 def apply_action_to_embeddings(interest_embeddings, action, action_scale=0.25):
     interest_embeddings = sanitize_tensor(interest_embeddings)
@@ -34,7 +30,6 @@ def apply_action_to_embeddings(interest_embeddings, action, action_scale=0.25):
     transformed = interest_embeddings * scale.unsqueeze(0)
     transformed = sanitize_tensor(transformed)
     return F.normalize(transformed, dim=-1, eps=1e-8)
-
 
 class InterestGraphPolicy(nn.Module):
     def __init__(self, state_dim, action_dim, hidden_dim=256, init_log_std=-0.5):
@@ -78,7 +73,6 @@ class InterestGraphPolicy(nn.Module):
         entropy = dist.entropy().sum(dim=-1)
         return log_prob, value, entropy
 
-
 class PPOMemory:
     def __init__(self):
         self.clear()
@@ -117,7 +111,6 @@ class PPOMemory:
         self.values = []
         self.rewards = []
         self.dones = []
-
 
 def ppo_update(
     policy,

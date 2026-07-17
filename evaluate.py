@@ -23,10 +23,8 @@ def precision_at_k(r, k):
     return np.mean(r)
 
 def dcg_at_k(r, k):
-    # NumPy 2.0 起移除了 np.asfarray，改用 np.asarray 并显式指定浮点 dtype
     r = np.asarray(r, dtype=np.float64)[:k]
     return np.sum(r / np.log2(np.arange(2, r.size + 2)))
-
 
 def ndcg_at_k(r, k, ground_truth):
     GT = set(ground_truth)
@@ -39,11 +37,9 @@ def ndcg_at_k(r, k, ground_truth):
         return 0.
     return dcg_at_k(r, k) / dcg_max
 
-
 def recall_at_k(r, k, all_pos_num):
     r = r[:k]
     return np.sum(r) / all_pos_num
-
 
 def hit_at_k(r, k):
     r = r[:k]
@@ -70,7 +66,7 @@ def test_one_user(uid):
     true_list = [x-user_num for x in candidate_dict[uid]]
     y_true = np.array([0.0]*item_num)
     y_true[true_list] = 1.0
-    
+
     ground_true_num = len(true_list)
     precision, recall, ndcg, hit_ratio = [], [], [], []
     topk_idx = np.argpartition(y_pred, -max_K)[-max_K:]
@@ -81,7 +77,7 @@ def test_one_user(uid):
         recall.append(recall_at_k(recall_sort, k, ground_true_num))
         ndcg.append(ndcg_at_k(recall_sort, k, true_list))
         hit_ratio.append(hit_at_k(recall_sort, k))
-    
+
     return {'recall': np.array(recall), 'precision': np.array(precision),
             'ndcg': np.array(ndcg), 'hit_ratio': np.array(hit_ratio)}
 
@@ -121,6 +117,6 @@ def eval_model(model, loader, dtype='test'):
             result['precision'] += re['precision']/n_test_users
             result['recall'] += re['recall']/n_test_users
             result['ndcg'] += re['ndcg']/n_test_users
-            result['hit_ratio'] += re['hit_ratio']/n_test_users        
+            result['hit_ratio'] += re['hit_ratio']/n_test_users
     end = time.time()
     return result

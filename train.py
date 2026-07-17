@@ -17,7 +17,7 @@ from interest_graph_pipeline import (
     encode_interest_texts,
     load_interest_triples,
 )
-from models.Model import SEDIRec
+from models.Model import TRLRec
 from models.interest_graph_rl import (
     InterestGraphPolicy,
     PPOMemory as InterestGraphPPOMemory,
@@ -28,7 +28,6 @@ from models.interest_graph_rl import (
 )
 from models.rl_agent import ppo_update as diffusion_ppo_update
 from utils import MyLoader, generate_kg_batch, init_seed
-
 
 def build_training_graphs(loader, device):
     num_nodes = loader.config['users'] + loader.config['entities']
@@ -68,7 +67,6 @@ def build_training_graphs(loader, device):
     print(f'Is cg no duplicate edge: {graph_cf.is_coalesced()}')
     return graph, graph_ig, graph_kg, graph_cf, edge_index_cf
 
-
 def sync_model_graph(model, graph, graph_ig, edge_index_cf, config):
     edge_index = graph.edge_index
     if config.get('add_self_loops', False):
@@ -76,7 +74,6 @@ def sync_model_graph(model, graph, graph_ig, edge_index_cf, config):
     model.edge_index = edge_index
     if model.use_rl_hard_neg:
         model.set_graph_stats(edge_index_cf, config['users'], graph_ig.edge_index)
-
 
 def init_interest_graph_rl(config):
     intent_triples_df = load_interest_triples(
@@ -112,7 +109,6 @@ def init_interest_graph_rl(config):
         'memory': memory,
     }
 
-
 def compute_interest_graph_reward(model, graph, graph_ig):
     model.eval()
     with torch.no_grad():
@@ -130,7 +126,6 @@ def compute_interest_graph_reward(model, graph, graph_ig):
         reward = -distribution_gap
     return sanitize_tensor(reward.unsqueeze(0))
 
-
 def build_best_tables(best_result, Ks):
     tables = []
     if best_result is None:
@@ -146,7 +141,6 @@ def build_best_tables(best_result, Ks):
         tables.append(table)
     return tables
 
-
 def interest_graph_rl_state_dict(interest_graph_rl):
     if interest_graph_rl is None:
         return None
@@ -158,7 +152,6 @@ def interest_graph_rl_state_dict(interest_graph_rl):
     }
     return state
 
-
 def load_interest_graph_rl_state(interest_graph_rl, state, device):
     if interest_graph_rl is None or state is None:
         return
@@ -167,7 +160,6 @@ def load_interest_graph_rl_state(interest_graph_rl, state, device):
         interest_graph_rl['initial_embeddings'] = state['initial_embeddings'].to(device)
     interest_graph_rl['policy'].load_state_dict(state['policy'])
     interest_graph_rl['optimizer'].load_state_dict(state['optimizer'])
-
 
 def save_checkpoint(
     path,
@@ -219,7 +211,6 @@ def save_checkpoint(
     torch.save(payload, path)
     print(f'[CHECKPOINT] saved to {path}')
 
-
 def load_checkpoint(
     path,
     model,
@@ -253,7 +244,6 @@ def load_checkpoint(
     print(f"[CHECKPOINT] resumed from {path} at epoch {checkpoint.get('epoch', 0)}")
     return checkpoint
 
-
 dataset = args.dataset
 if args.config_path:
     with open(args.config_path, 'r', encoding='utf-8') as config_file:
@@ -284,7 +274,7 @@ print('-' * 100)
 loader = MyLoader(config)
 graph, graph_ig, graph_kg, graph_cf, edge_index_cf = build_training_graphs(loader, config['device'])
 
-model = SEDIRec(config, graph.edge_index)
+model = TRLRec(config, graph.edge_index)
 model = model.to(config['device'])
 optimizer = torch.optim.Adam(model.parameters(), lr=config['lr'])
 kg_optimizer = None

@@ -7,20 +7,16 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 def linear_beta_schedule(timesteps):
     beta_start = 0.0001
     beta_end = 0.02
     return torch.linspace(beta_start, beta_end, timesteps)
 
-
 def extract(a, t, x_shape):
     batch_size = t.shape[0]
-    # NOTE: `a` is expected to be on the same device as `t`
-    # to avoid GPU<->CPU sync (performance critical in RL sampling).
+
     out = a.gather(-1, t)
     return out.reshape(batch_size, *((1,) * (len(x_shape) - 1))).to(t.device)
-
 
 class SinusoidalPosEmb(nn.Module):
     def __init__(self, dim):
@@ -36,11 +32,10 @@ class SinusoidalPosEmb(nn.Module):
         emb = torch.cat((emb.sin(), emb.cos()), dim=-1)
         return emb[:, :self.dim]
 
-
 class Block(nn.Module):
     def __init__(self, in_ft, out_ft):
         super(Block, self).__init__()
-        self.lin = nn.Linear(in_ft, out_ft)  # 严格复刻：定义但 forward 不使用
+        self.lin = nn.Linear(in_ft, out_ft)
         self.time = nn.Sequential(
             nn.SiLU(),
             nn.Linear(out_ft, out_ft * 2)
@@ -51,7 +46,6 @@ class Block(nn.Module):
         scale, shift = t.chunk(2, dim=1)
         h = (scale + 1) * h + shift
         return h
-
 
 class Encoder(nn.Module):
     def __init__(self, in_ft, out_ft):
@@ -73,7 +67,6 @@ class Encoder(nn.Module):
         h = self.l2(h, t)
         return h
 
-
 class Diffusion(nn.Module):
     def __init__(self, in_feat, out_feat, timesteps=50, loss_type="l1"):
         super(Diffusion, self).__init__()
@@ -82,23 +75,18 @@ class Diffusion(nn.Module):
         self.timesteps = timesteps
         self.loss_type = loss_type
 
-        # define beta schedule
         betas = linear_beta_schedule(timesteps=self.timesteps)
 
-        # define alphas
         alphas = 1. - betas
         alphas_cumprod = torch.cumprod(alphas, axis=0)
         alphas_cumprod_prev = F.pad(alphas_cumprod[:-1], (1, 0), value=1.0)
         sqrt_recip_alphas = torch.sqrt(1.0 / alphas)
 
-        # calculations for diffusion q(x_t | x_{t-1}) and others
         sqrt_alphas_cumprod = torch.sqrt(alphas_cumprod)
         sqrt_one_minus_alphas_cumprod = torch.sqrt(1. - alphas_cumprod)
 
-        # calculations for posterior q(x_{t-1} | x_t, x_0)
         posterior_variance = betas * (1. - alphas_cumprod_prev) / (1. - alphas_cumprod)
 
-        # Register constants so `.to(device)` moves them correctly.
         self.register_buffer("betas", betas)
         self.register_buffer("sqrt_recip_alphas", sqrt_recip_alphas)
         self.register_buffer("sqrt_alphas_cumprod", sqrt_alphas_cumprod)
@@ -171,12 +159,10 @@ class Diffusion(nn.Module):
         }
 
     def get_time_emb(self, t):
-        """RL API: (N,) long timesteps -> (N, out_feat) time embedding."""
         return self.encoder.time_mlp(t.float())
 
     @torch.no_grad()
     def denoise_step_rl(self, x, t, t_index):
-        """RL API: one reverse DDPM step (same as p_sample)."""
         return self.p_sample(self.encoder, x, t, t_index)
 
     def p_sample(self, model, x, t, t_index):
@@ -218,13 +204,6 @@ class Diffusion(nn.Module):
 
     @torch.no_grad()
     def reconstruct_x0(self, x_start, t=None, t_fixed: int = None, noise: torch.Tensor = None):
-        """One-step controlled reconstruction producing x0_hat.
-
-        Args:
-            x_start: (N, d)
-            t: optional (N,) long per-row timestep in [0, timesteps-1]. If set, overrides t_fixed.
-            t_fixed: scalar fallback when t is None; default last step.
-        """
         if t is None:
             if t_fixed is None:
                 t_fixed = self.timesteps - 1

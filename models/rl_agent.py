@@ -3,9 +3,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 def bin_index_to_timestep(t_idx: torch.Tensor, T: int, num_bins: int) -> torch.Tensor:
-    """Map categorical bin indices to random timesteps inside each bin."""
     total_steps = max(int(T), 1)
     bins = max(int(num_bins), 1)
     t_idx = t_idx.long().clamp(0, bins - 1)
@@ -18,14 +16,12 @@ def bin_index_to_timestep(t_idx: torch.Tensor, T: int, num_bins: int) -> torch.T
     offset = (torch.rand_like(span.float()) * span.float()).long()
     return (start + offset).clamp(0, total_steps - 1)
 
-
 def bin_index_to_noise_scale(
     scale_idx: torch.Tensor,
     num_bins: int,
     min_scale: float = 0.3,
     max_scale: float = 1.5,
 ) -> torch.Tensor:
-    """Map categorical bin indices to positive forward-noise variance scales."""
     bins = max(int(num_bins), 1)
     scale_idx = scale_idx.float().clamp(0, bins - 1)
     if bins == 1:
@@ -34,17 +30,12 @@ def bin_index_to_noise_scale(
         ratio = scale_idx / float(bins - 1)
     return float(min_scale) + (float(max_scale) - float(min_scale)) * ratio
 
-
 def diffusion_alignment_reward(diff_emb, main_emb, eps=1e-8):
-    """r = -||diff - main||_2 / sqrt(d)  (per row)."""
     d = main_emb.shape[-1]
     scale = math.sqrt(d) if d > 0 else 1.0
     return -torch.norm(diff_emb - main_emb, dim=-1) / (scale + eps)
 
-
 class RLStateEncoder(nn.Module):
-    """State = [pre_aux_branch, struct_feat] -> MLP -> state_dim."""
-
     def __init__(self, emb_dim, struct_dim, state_dim=256):
         super().__init__()
         input_dim = emb_dim + struct_dim
@@ -63,10 +54,7 @@ class RLStateEncoder(nn.Module):
         x = torch.cat([aux_emb, struct_feat], dim=-1)
         return self.encode_concat(x)
 
-
 class RLPolicy(nn.Module):
-    """Discrete action: pick timestep bin for one diffusion branch."""
-
     def __init__(self, state_dim=256, num_bins=20):
         super().__init__()
         self.num_bins = num_bins
@@ -94,17 +82,13 @@ class RLPolicy(nn.Module):
         return action_idx, log_prob, value, entropy
 
     def evaluate(self, state, action_idx):
-        """action_idx: (N,) long with bin indices for one branch."""
         logits, value = self.forward(state)
         dist = torch.distributions.Categorical(logits=logits)
         log_prob = dist.log_prob(action_idx)
         entropy = dist.entropy()
         return log_prob, value, entropy
 
-
 class PPOMemory:
-    """Stores trajectory data for PPO updates."""
-
     def __init__(self):
         self.clear()
 
@@ -151,7 +135,6 @@ class PPOMemory:
         self.values = []
         self.rewards = []
         self.dones = []
-
 
 def ppo_update(policy, memory, optimizer, state_encoder=None, clip_eps=0.2, ppo_epochs=4,
                entropy_coef=0.001, vf_coef=0.5, gamma=0.99, gae_lambda=0.95):

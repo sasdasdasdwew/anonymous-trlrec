@@ -23,7 +23,7 @@ def InfoNCELoss(view1, view2, temperature: float, b_cos: bool = True):
 
 def _L2_loss_mean(x):
     return torch.mean(torch.sum(torch.pow(x, 2), dim=1, keepdim=False) / 2.)
-# 新添加
+
 def InfoNCELoss_with_hard_neg(view1, view2, hard_neg, temperature: float,
                               hard_weight: float = 1.0, b_cos: bool = True):
     if b_cos:
@@ -38,7 +38,6 @@ def InfoNCELoss_with_hard_neg(view1, view2, hard_neg, temperature: float,
     labels = torch.arange(view1.size(0), device=view1.device)
     return F.cross_entropy(full_sim, labels)
 
-# 
 def sce_loss(x, y, alpha=3):
     x = F.normalize(x, p=2, dim=-1)
     y = F.normalize(y, p=2, dim=-1)

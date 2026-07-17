@@ -1,5 +1,3 @@
-"""Build provider-compatible LLM request files from training histories."""
-
 import argparse
 import json
 from pathlib import Path
@@ -7,10 +5,8 @@ from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
 
-
 DATASETS = ("book-crossing", "dbbook2014", "ml1m")
 MAX_HIS_NUM = 30
-
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Prepare TRLRec LLM inputs.")
@@ -19,7 +15,6 @@ def parse_args():
     parser.add_argument("--data-root", default="data")
     parser.add_argument("--output-dir", default="batch_input")
     return parser.parse_args()
-
 
 def load_item_names(path):
     names = {}
@@ -43,7 +38,6 @@ def load_item_names(path):
                 names[item_id] = name
     return names
 
-
 def load_histories(path, item_names, max_history):
     histories = {}
     with path.open("r", encoding="utf-8") as file:
@@ -56,7 +50,6 @@ def load_histories(path, item_names, max_history):
             if history:
                 histories[user_id] = history[-max_history:]
     return histories
-
 
 def main():
     args = parse_args()
@@ -100,7 +93,6 @@ def main():
             file.write(json.dumps(payload, ensure_ascii=False) + "\n")
 
     print(f"Saved {len(histories)} prompts to {output_path}")
-
 
 if __name__ == "__main__":
     main()

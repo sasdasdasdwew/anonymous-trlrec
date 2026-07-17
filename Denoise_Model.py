@@ -2,13 +2,11 @@ from statistics import mean
 import torch
 from torch import nn
 import torch.nn.functional as F
-# from params import args
 import numpy as np
 import math
 
 from Params import args
 from utils import *
-# import dgl.function as fn
 init = nn.init.xavier_uniform_
 uniformInit = nn.init.uniform
 from torch.nn.init import xavier_uniform_
@@ -77,7 +75,6 @@ class Denoise(nn.Module):
                 h = torch.tanh(h)
 
         return h
-
 
 class GaussianDiffusion(nn.Module):
     def __init__(self, noise_scale, noise_min, noise_max, steps, beta_fixed=True):
@@ -213,7 +210,7 @@ class GaussianDiffusion(nn.Module):
         return self.alphas_cumprod[t] / (1 - self.alphas_cumprod[t])
 
     def sample_timesteps(self, batch_size, device, method='uniform', uniform_prob=0.001):
-        if method == 'importance':  # importance sampling
+        if method == 'importance':
             if not (self.Lt_count == self.history_num_per_term).all():
                 return self.sample_timesteps(batch_size, device, method='uniform')
 
@@ -229,7 +226,7 @@ class GaussianDiffusion(nn.Module):
 
             return t, pt
 
-        elif method == 'uniform':  # uniform sampling
+        elif method == 'uniform':
             t = torch.randint(0, self.steps, (batch_size,), device=device).long()
             pt = torch.ones_like(t).float()
 
