@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.idea/
+checkpoints/
+batch_output/
+batch_input/
+figures/
+*.pt
+*.pth
+*.ckpt
+*.log

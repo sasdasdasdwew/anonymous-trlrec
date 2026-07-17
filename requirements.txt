@@ -1,0 +1,12 @@
+numpy
+pandas
+scipy
+scikit-learn
+gensim
+hdbscan
+nltk
+tqdm
+prettytable
+requests
+tenacity
+# Install torch and torch-geometric separately for the target CUDA version.
